@@ -1,13 +1,24 @@
 {
   "name": "document-redaction",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Stateless plain-text redaction and authenticated recovery",
+  "private": true,
+  "engines": {
+    "node": ">=24.0.0"
+  },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test dist/tests/*.test.js",
+    "redact": "node dist/src/cli.js redact",
+    "unredact": "node dist/src/cli.js unredact",
+    "demo": "npm run build && node dist/tests/demo.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "commonjs"
+  "type": "module",
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "5.9.3"
+  }
 }
