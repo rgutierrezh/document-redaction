@@ -465,3 +465,341 @@ runtime dependencies.
 - TypeScript tooling is required during development.
 - Runtime and development dependencies must be managed
   explicitly.
+
+
+## ADR-013 — Functional Modules and Recovery Abstraction
+
+Status: Accepted
+Date: 2026-12-16
+
+### Context
+
+The application requires distinct text processing,
+recovery, cryptographic, and interface responsibilities.
+
+Part 3 introduces potential persistence requirements
+that are outside the current implementation scope.
+
+### Alternatives
+
+- Tightly coupled functional implementation.
+- Class-based layered architecture.
+- Modular functional architecture with an explicit
+  recovery abstraction.
+
+### Decision
+
+Organize the application into functional modules with
+explicit responsibilities.
+
+Apply dependency inversion through a Recovery Provider
+interface.
+
+Implement only the encrypted token provider for the PoC.
+
+### Rationale
+
+- Maintain separation of concerns.
+- Keep core document processing independently testable.
+- Avoid unnecessary class hierarchies and frameworks.
+- Allow future recovery persistence mechanisms without
+  modifying the core engines.
+- Keep the implementation proportional to the assignment.
+
+### Consequences
+
+- Recovery metadata must remain independent of its
+  storage or serialization mechanism.
+- The Document Service receives its recovery dependency
+  through explicit composition.
+- Recovery implementations must satisfy a common contract.
+- No speculative persistence adapter is implemented.
+- Future storage and search capabilities require
+  additional components beyond the recovery abstraction.
+
+
+## ADR-014 — UTF-16 Offsets and Half-Open Intervals
+
+Status: Accepted
+Date: 2026-12-16
+
+### Context
+
+Redaction replaces variable-length document regions
+with a fixed-length marker.
+
+Accurate position tracking is required for matching,
+overlap resolution, replacement, and reconstruction.
+
+### Alternatives
+
+- UTF-8 byte offsets.
+- Unicode code point offsets.
+- UTF-16 code unit offsets.
+
+### Decision
+
+Use zero-based UTF-16 code unit offsets and half-open
+intervals throughout document processing.
+
+Distinguish original document coordinates from
+redacted document coordinates.
+
+Store redacted offsets and original text in recovery
+entries.
+
+### Rationale
+
+- Align with native JavaScript string indexing.
+- Maintain compatibility with String.slice().
+- Simplify range length and overlap calculations.
+- Avoid unnecessary coordinate conversions.
+- Minimize recovery metadata.
+
+### Consequences
+
+- A Unicode character may occupy multiple code units.
+- Matching and boundary detection must remain Unicode-aware.
+- Original and redacted offsets are not interchangeable.
+- Replacement operations must account for changes in
+  document length.
+- Recovery depends on accurate redacted offsets.
+
+
+## ADR-015 — Separate Matching and Recovery Metadata
+
+Status: Accepted
+Date: 2026-12-16
+
+### Context
+
+Redaction produces information required for document
+reconstruction and information potentially useful
+for auditing, indexing, and search.
+
+These responsibilities have different data requirements.
+
+### Alternatives
+
+- Maintain a single comprehensive metadata structure.
+- Separate matching metadata from recovery metadata.
+
+### Decision
+
+Maintain separate matching and recovery metadata.
+
+Include only reconstruction-related information
+in the encrypted recovery token.
+
+### Rationale
+
+- Apply data minimization.
+- Reduce recovery token size.
+- Separate reconstruction from search responsibilities.
+- Facilitate future indexing capabilities.
+- Avoid coupling recovery to matching classifications.
+
+### Consequences
+
+- Recovery tokens do not retain matched keywords
+  or match classifications.
+- Future search capabilities must consume matching
+  metadata before it is discarded.
+- Matching metadata requires independent protection
+  when persisted.
+- No matching metadata persistence is implemented
+  in the PoC.
+
+
+## ADR-016 — Independent Regular Expression Matching
+
+Status: Accepted
+Date: 2026-12-16
+
+### Context
+
+The redaction engine must support case-insensitive
+substring matching, Unicode characters, flexible
+phrase whitespace, and overlapping occurrences.
+
+### Alternatives
+
+- Independent literal searches using string operations.
+- Independent regular expressions.
+- Multi-pattern matching algorithms such as Aho-Corasick.
+
+### Decision
+
+Use an independent regular expression for each unique
+keyword or phrase.
+
+Escape user-provided metacharacters and explicitly
+support overlapping match detection.
+
+Keep word boundary expansion separate from initial
+match detection.
+
+### Rationale
+
+- Balance implementation simplicity and efficiency.
+- Leverage native JavaScript matching capabilities.
+- Support flexible phrase matching.
+- Preserve original document coordinates.
+- Avoid premature optimization.
+
+### Consequences
+
+- The document may be scanned multiple times.
+- Regular expression construction requires careful
+  handling of user-provided input.
+- Overlapping occurrences require explicit handling.
+- Large keyword sets may benefit from alternative
+  matching algorithms in future implementations.
+
+
+## ADR-017 — Versioned Recovery Token Format
+
+Status: Accepted
+Date: 2026-12-16
+
+### Context
+
+Recovery tokens must transport encrypted metadata
+and the parameters required for authenticated
+decryption as a portable string.
+
+### Alternatives
+
+- Custom binary serialization.
+- JSON-based token envelope.
+- Dot-separated Base64URL-encoded components.
+
+### Decision
+
+Use a versioned, dot-separated token format containing
+the nonce, ciphertext, and authentication tag.
+
+Use AES-256-GCM with a 12-byte random nonce and
+a 16-byte authentication tag.
+
+Serialize recovery metadata as JSON.
+
+Authenticate the format version and redacted document
+through AAD.
+
+### Rationale
+
+- Provide a compact and portable representation.
+- Leverage native Node.js capabilities.
+- Avoid unnecessary serialization dependencies.
+- Support explicit token format versioning.
+- Maintain compatibility with command-line usage.
+
+### Consequences
+
+- Token parsing must validate component structure
+  and encoding.
+- Unsupported format versions must be rejected.
+- Base64URL encoding increases binary payload size.
+- Nonce reuse under the same encryption key must
+  be avoided.
+- Future format changes require explicit version handling.
+
+
+## ADR-018 — Configurable Encryption Secret
+
+Status: Accepted
+Date: 2026-12-16
+
+### Context
+
+The application must support independent evaluation
+without requiring external secret management services.
+
+Authenticated encryption requires a consistent
+encryption secret across program executions.
+
+### Alternatives
+
+- Hardcoded encryption secret only.
+- Mandatory externally configured encryption secret.
+- Configurable encryption secret with a demonstration
+  fallback.
+- External secret management service.
+
+### Decision
+
+Accept a Base64URL-encoded 32-byte encryption key
+through the REDACTION_SECRET environment variable.
+
+Provide a fixed demonstration secret when no external
+secret is configured.
+
+Emit a security warning when using the demonstration
+secret.
+
+Reject invalid explicitly configured secrets.
+
+### Rationale
+
+- Simplify independent evaluation.
+- Support recovery across program executions.
+- Allow externally supplied encryption keys.
+- Avoid unnecessary infrastructure.
+- Make demonstration security limitations explicit.
+
+### Consequences
+
+- The application can run without additional setup.
+- Recovery requires the same encryption secret.
+- The demonstration secret provides no meaningful
+  protection against parties who know it.
+- Production deployments must provide securely
+  managed encryption keys.
+- Secret rotation and key lifecycle management remain
+  outside the PoC scope.
+
+
+## ADR-019 — Native CLI and Development Toolchain
+
+Status: Accepted
+Date: 2026-12-16
+
+### Context
+
+The application must be independently executable,
+easy to evaluate, and maintainable without unnecessary
+runtime dependencies.
+
+### Alternatives
+
+- Third-party CLI and testing frameworks.
+- Native Node.js capabilities.
+
+### Decision
+
+Use Node.js native capabilities for command-line
+argument parsing, file operations, cryptography,
+and automated testing.
+
+Use file-based document input and JSON output.
+
+Use TypeScript with strict mode and ESM.
+
+### Rationale
+
+- Minimize dependency footprint.
+- Support multiline documents.
+- Preserve document content through JSON serialization.
+- Enable programmatic consumption of results.
+- Simplify installation and evaluation.
+- Avoid exposing recovery tokens in process arguments.
+
+### Consequences
+
+- CLI argument validation must be implemented explicitly.
+- Consumers must extract document content from JSON
+  before using it as input for subsequent operations.
+- Input files and output results may contain sensitive
+  information and must be handled accordingly.
+- The CLI is not an access-controlled production service.

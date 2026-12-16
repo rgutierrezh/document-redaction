@@ -160,3 +160,100 @@ RQ-11 — Program Interface
 - Allow both operations to be demonstrated without
   modifying the source code.
 - Do not require external services to run the program.
+
+
+## Acceptance Criteria
+
+### AC-01 — Keyword Parsing
+
+- Parse space-separated and comma-separated keywords.
+- Parse phrases enclosed in supported quotation marks.
+- Ignore redundant separators and empty entries.
+- Deduplicate case-insensitive criteria.
+- Preserve apostrophes within unquoted keywords.
+- Reject malformed quoted input.
+
+### AC-02 — Keyword Redaction
+
+- Match keywords case-insensitively.
+- Redact complete words containing matching keywords.
+- Preserve surrounding punctuation and whitespace.
+- Classify matches as EXACT or CONTAINS.
+- Treat keyword content literally, including regular
+  expression metacharacters.
+
+### AC-03 — Phrase Redaction
+
+- Match contiguous phrases case-insensitively.
+- Support variable whitespace between phrase words.
+- Expand matches to affected word boundaries.
+- Preserve content outside redaction regions.
+
+### AC-04 — Overlapping Matches
+
+- Detect matches against the original document.
+- Merge overlapping and transitively overlapping regions.
+- Preserve adjacent regions as separate replacements.
+- Retain associated match metadata.
+- Produce identical redacted documents regardless
+  of keyword ordering.
+
+### AC-05 — Document Preservation
+
+- Replace every final redaction region with XXXX.
+- Preserve all unaffected document content.
+- Preserve existing XXXX markers unless explicitly
+  matched by a redaction criterion.
+- Preserve Unicode content and multiline formatting.
+
+### AC-06 — Empty and No-Match Operations
+
+- Accept empty documents and empty keyword collections.
+- Return unchanged documents when no matches exist.
+- Return the appropriate operation status.
+- Generate a recovery key for every successful operation.
+
+### AC-07 — Exact Recovery
+
+- Recover the exact original document using only
+  the redacted document and recovery key, under the
+  same encryption secret.
+- Recover documents containing pre-existing XXXX markers.
+- Recover documents across independent process executions.
+- Support recovery of successful no-op operations.
+- Reverse sequential redaction operations when recovery
+  keys are applied in reverse order.
+
+### AC-08 — Recovery Integrity
+
+- Reject modified redacted documents.
+- Reject corrupted or malformed recovery tokens.
+- Reject unsupported token versions.
+- Reject incorrect encryption secrets.
+- Reject structurally invalid recovery metadata.
+- Never return partially recovered content.
+
+### AC-09 — Secret Configuration
+
+- Support the documented demonstration secret.
+- Emit a warning when using the demonstration secret.
+- Support valid externally configured secrets.
+- Reject invalid explicitly configured secrets.
+- Generate a fresh random nonce for every encryption.
+
+### AC-10 — Command-Line Interface
+
+- Execute redaction and recovery independently.
+- Accept document content through UTF-8 files.
+- Accept recovery tokens through a separate file.
+- Return successful results as JSON through stdout.
+- Report errors and warnings through stderr.
+- Return documented process exit codes.
+- Require no source code changes or external services.
+
+### AC-11 — Automated Verification
+
+- Provide automated tests covering the acceptance criteria.
+- Compile successfully with TypeScript strict mode.
+- Execute the complete test suite through an npm script.
+- Demonstrate a complete redaction and recovery round trip.
