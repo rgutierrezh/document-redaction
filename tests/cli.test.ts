@@ -5,6 +5,31 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { demoDocument, demoKeywords, demoRedacted, runCli } from "./cli-fixture.js";
 
+test("CR-02: independent CLI processes redact both distinct Unicode criteria and recover exactly", async (context) => {
+  const directory = await mkdtemp(join(tmpdir(), "redaction-unicode-dedup-"));
+  context.after(() => rm(directory, { recursive: true, force: true }));
+  const input = join(directory, "original.txt");
+  const redacted = join(directory, "redacted.txt");
+  const keyFile = join(directory, "key.txt");
+  const document = "\u0130 i\u0307\nΣ ς\nXXXX\n";
+  await writeFile(input, document);
+
+  for (const keywords of ["\u0130 i\u0307 σ", "i\u0307 \u0130 σ", '"\u0130" "i\u0307" σ', '"i\u0307" "\u0130" σ']) {
+    const first = runCli(["redact", "--input", input, "--keywords", keywords]);
+    assert.equal(first.status, 0);
+    assert.equal(first.stderr, "");
+    const result = JSON.parse(first.stdout) as { document: string; recoveryKey: string; status: string };
+    assert.equal(result.status, "REDACTED");
+    assert.equal(result.document, "XXXX XXXX\nXXXX XXXX\nXXXX\n");
+    await writeFile(redacted, result.document);
+    await writeFile(keyFile, result.recoveryKey);
+    const second = runCli(["unredact", "--input", redacted, "--key-file", keyFile]);
+    assert.equal(second.status, 0);
+    assert.equal(second.stderr, "");
+    assert.deepEqual(JSON.parse(second.stdout), { document });
+  }
+});
+
 test("AC-07/10/11: independent CLI processes recover exact UTF-8 file bytes", async (context) => {
   const directory = await mkdtemp(join(tmpdir(), "redaction-e2e-"));
   context.after(() => rm(directory, { recursive: true, force: true }));

@@ -5,20 +5,21 @@ const quotePairs = new Map([
   ['"', '"'], ["'", "'"], ["“", "”"], ["‘", "’"],
 ]);
 const isSeparator = (character: string): boolean => /[\s,]/u.test(character);
+const escapeLiteral = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 
 export function parseKeywords(input: string): Keyword[] {
   let state: "BETWEEN_TOKENS" | "UNQUOTED" | "QUOTED" = "BETWEEN_TOKENS";
   let value = "";
   let closingQuote = "";
   const keywords: Keyword[] = [];
-  const seen = new Set<string>();
+  const seen: RegExp[] = [];
 
   function append(kind: KeywordKind): void {
     const normalized = kind === "PHRASE" ? value.trim().replace(/\s+/gu, " ") : value;
-    const identity = normalized.toLowerCase();
-    if (normalized !== "" && !seen.has(identity)) {
+    // Use the engine's /iu equivalence; lowercasing can merge distinct criteria.
+    if (normalized !== "" && !seen.some((expression) => expression.test(normalized))) {
       keywords.push({ value: normalized, kind });
-      seen.add(identity);
+      seen.push(new RegExp(`^(?:${escapeLiteral(normalized)})$`, "iu"));
     }
     value = "";
   }

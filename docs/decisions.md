@@ -803,3 +803,62 @@ Use TypeScript with strict mode and ESM.
 - Input files and output results may contain sensitive
   information and must be handled accordingly.
 - The CLI is not an access-controlled production service.
+
+
+## ADR-020 — Unicode-Consistent Keyword Deduplication
+
+Status: Accepted
+Date: 2026-12-16
+
+### Context
+
+The initial implementation used lowercase string
+transformations to deduplicate redaction criteria.
+
+Code review identified that JavaScript lowercase
+transformations and Unicode-aware case-insensitive
+regular expressions have different equivalence
+semantics.
+
+This could incorrectly discard distinct criteria
+and leave sensitive content unredacted.
+
+Regression tests reproduced the issue.
+
+### Alternatives
+
+- Lowercase-based hash deduplication.
+- Case-sensitive literal deduplication.
+- Unicode-aware regular expression comparisons.
+
+### Decision
+
+Deduplicate normalized criteria using escaped,
+full-string regular expressions with the iu flags.
+
+Preserve the first equivalent criterion.
+
+### Rationale
+
+- Maintain consistency with redaction matching.
+- Prevent incorrect elimination of distinct criteria.
+- Prioritize confidentiality over performance.
+- Avoid additional runtime dependencies.
+
+### Consequences
+
+- Deduplication requires pairwise comparisons.
+- Worst-case processing cost increases with the
+  number and length of criteria.
+- Unicode equivalence follows native JavaScript
+  regular expression semantics.
+
+### AI Assistance
+
+The AI-assisted code review identified the Unicode
+equivalence mismatch and proposed regression cases
+and an alternative deduplication strategy.
+
+The corrective implementation was delegated to
+the coding agent and verified through regression
+tests and end-to-end execution.

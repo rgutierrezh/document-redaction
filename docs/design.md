@@ -94,6 +94,19 @@ through class hierarchies or application frameworks.
 - Validate the association between recovery metadata
   and the provided redacted document.
 - Abstract the underlying recovery mechanism.
+```text
+interface RecoveryProvider {
+createKey(
+document: string,
+metadata: RecoveryMetadata
+): Promise<string>;
+
+resolveKey(
+document: string,
+recoveryKey: string
+): Promise<RecoveryMetadata>;
+}
+```
 
 #### Encrypted Token Provider
 
@@ -345,6 +358,21 @@ boundaries while maintaining UTF-16 offsets.
 
 Unicode normalization and advanced grapheme
 segmentation are outside the PoC scope.
+
+#### Performance Considerations
+
+Boundary expansion is performed independently for
+each detected match.
+
+Worst-case time complexity is O(MN), where M is
+the number of detected matches and N is the
+document length.
+
+Repeated matches within long alphanumeric sequences
+may cause redundant boundary traversal.
+
+Precomputed or cached word boundaries represent a
+potential optimization outside the current PoC scope.
 
 
 ### 5.3 Overlap Resolution
@@ -759,6 +787,19 @@ Recovery output:
       "document": "..."
     }
 
+#### Input and Security Limitations
+
+The CLI expects valid UTF-8 text files.
+
+Exact recovery applies to decoded document content,
+not arbitrary binary data or malformed UTF-8 sequences.
+
+Keyword arguments may be exposed through shell history
+or process inspection.
+
+Production consumers should submit sensitive criteria
+through an appropriately secured interface.
+
 ### 8.2 Output and Exit Codes
 
 - Write successful JSON results exclusively to stdout.
@@ -833,9 +874,31 @@ as PHRASE.
 Complete parsing and validation before executing
 any redaction operation.
 
-Expected time and space complexity: O(K), where K
-is the keyword input length, assuming amortized
-constant-time set operations.
+### Case-Insensitive Deduplication
+
+Use escaped, full-string regular expressions with
+the Unicode and case-insensitive flags to determine
+criterion equivalence.
+
+Preserve the first equivalent criterion.
+
+Do not use lowercase string transformations as
+deduplication identities, because their Unicode
+semantics differ from regular expression matching.
+
+Compile retained criterion expressions once and
+reuse them during subsequent comparisons.
+
+Complexity, where K is the input length, n is the
+number of criteria, and m is the maximum criterion
+length:
+
+- Worst-case time complexity: O(K + n²m).
+- Space complexity: O(K).
+
+The additional comparison cost is accepted to
+prioritize correctness and confidentiality.
+
 
 
 ## 10. Testing Strategy
