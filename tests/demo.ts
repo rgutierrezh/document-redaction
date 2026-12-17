@@ -15,7 +15,7 @@ const env = { ...process.env };
 delete env.REDACTION_SECRET;
 
 function invoke(command: string, args: string[]) {
-  const result = spawnSync("npm", ["run", "--silent", command, "--", ...args], {
+  const result = spawnSync("npm", ["run", "--silent", command, "--", "--json", ...args], {
     cwd: fileURLToPath(new URL("../../", import.meta.url)), encoding: "utf8", env,
   });
   assert.equal(result.error, undefined);
@@ -27,14 +27,13 @@ function invoke(command: string, args: string[]) {
 
 try {
   await writeFile(original, demoDocument);
-  const result = invoke("redact", ["--input", original, "--keywords", demoKeywords]);
+  const result = invoke("redact", ["--input", original, "--keywords", demoKeywords, "--output", redacted, "--key-output", keyFile]);
   assert.equal(result.document, demoRedacted);
   assert.equal(result.status, "REDACTED");
   assert.equal(typeof result.recoveryKey, "string");
-  await writeFile(redacted, result.document);
-  await writeFile(keyFile, result.recoveryKey!);
-  const restored = invoke("unredact", ["--input", redacted, "--key-file", keyFile]);
-  await writeFile(recovered, restored.document);
+  assert.equal(await readFile(redacted, "utf8"), result.document);
+  assert.equal(await readFile(keyFile, "utf8"), result.recoveryKey);
+  const restored = invoke("unredact", ["--input", redacted, "--key-file", keyFile, "--output", recovered]);
   const originalBytes = await readFile(original);
   const recoveredBytes = await readFile(recovered);
   assert.deepEqual(recoveredBytes, originalBytes);

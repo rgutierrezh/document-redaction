@@ -152,11 +152,18 @@ RQ-11 — Program Interface
 - Provide a command-line interface (CLI).
 - Expose two independent operations: redact and unredact.
 - Accept a document and a keyword string as redaction input.
+- Accept document text through either --text or --input,
+  and recovery keys through either --key or --key-file.
+- Reject conflicting document or recovery-key input options.
 - Return the redacted document, recovery key, and
   operation status.
 - Accept a redacted document and its recovery key as
   unredaction input.
 - Return the recovered document or a descriptive error.
+- Display human-readable results by default and preserve
+  the existing JSON result format through --json.
+- Allow --output to save the exact resulting document and
+  --key-output to save the redaction recovery key directly.
 - Allow both operations to be demonstrated without
   modifying the source code.
 - Do not require external services to run the program.
@@ -246,9 +253,26 @@ RQ-11 — Program Interface
 - Execute redaction and recovery independently.
 - Accept document content through UTF-8 files.
 - Accept recovery tokens through a separate file.
-- Return successful results as JSON through stdout.
+- Also accept inline document text and recovery keys.
+- Require exactly one document source and, for recovery,
+  exactly one key source; reject conflicting options.
+- Display the actual redacted document, recovery key, and
+  operation status by default; display actual recovered text.
+- Preserve successful JSON results through --json:
+  document/recoveryKey/status for redaction, document for recovery.
+- Support --output on both commands and --key-output on
+  redaction, independently and together with --json.
+- Save exact document content without added labels or newlines.
+- Support a file roundtrip without external scripts or extraction.
+- Reject duplicate options, invalid paths, unsupported options
+  for a command, and identical document/key output paths.
+- Emit no successful stdout on failure; validation and
+  authentication failures must not modify output files.
 - Report errors and warnings through stderr.
 - Return documented process exit codes.
+- Document exposure of inline text, recovery keys, and keyword
+  criteria through arguments/history; recommend file-based
+  document and recovery-key options for sensitive content.
 - Require no source code changes or external services.
 
 ### AC-11 — Automated Verification

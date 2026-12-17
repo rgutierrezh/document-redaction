@@ -1,0 +1,6 @@
+Synthetic observatory log
+Existing XXXX stays unchanged.
+XXXX delta!
+XXXX and XXXX; XXXX.
+Unicode: XXXX, XXXX, 東京 🙂.
+End of log.

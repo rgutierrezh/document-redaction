@@ -782,7 +782,13 @@ Use Node.js native capabilities for command-line
 argument parsing, file operations, cryptography,
 and automated testing.
 
-Use file-based document input and JSON output.
+Support inline or file-based document input and recovery keys.
+
+Use human-readable output by default and retain JSON output
+through an explicit --json option.
+
+Allow the CLI to write resulting documents and recovery keys
+directly to files without external extraction scripts.
 
 Use TypeScript with strict mode and ESM.
 
@@ -790,16 +796,23 @@ Use TypeScript with strict mode and ESM.
 
 - Minimize dependency footprint.
 - Support multiline documents.
-- Preserve document content through JSON serialization.
+- Preserve document content through exact file output and
+  optional JSON serialization.
 - Enable programmatic consumption of results.
 - Simplify installation and evaluation.
-- Avoid exposing recovery tokens in process arguments.
+- Offer file-based options to avoid exposing documents and
+  recovery tokens in process arguments.
 
 ### Consequences
 
 - CLI argument validation must be implemented explicitly.
-- Consumers must extract document content from JSON
-  before using it as input for subsequent operations.
+- Consumers can perform a complete roundtrip using direct
+  document and recovery-key file outputs.
+- Inline text and recovery keys may be exposed through
+  process inspection and shell history. Recommend --input
+  and --key-file for sensitive content. Keyword arguments
+  remain visible even when populated from a file.
+- Conflicting document/key input options must be rejected.
 - Input files and output results may contain sensitive
   information and must be handled accordingly.
 - The CLI is not an access-controlled production service.
@@ -862,3 +875,209 @@ and an alternative deduplication strategy.
 The corrective implementation was delegated to
 the coding agent and verified through regression
 tests and end-to-end execution.
+
+---
+## ADR-021 — Persistent Recovery Without Original Document Duplication
+
+Status: Accepted — Proposed System Architecture
+Date: 2026-12-17
+
+### Context
+
+The PoC uses stateless encrypted recovery tokens containing the information required to reconstruct original documents.
+
+A persistent system can retain recovery information internally and expose opaque identifiers to external consumers.
+
+### Alternatives
+
+- Persist the complete encrypted original document alongside the redacted document.
+- Persist the encrypted redacted document and encrypted recovery metadata.
+- Continue using client-held encrypted recovery tokens.
+
+### Decision
+
+Persist the encrypted redacted document and encrypted recovery metadata without storing an independent copy of the original document.
+
+Use opaque identifiers to reference persistent recovery information.
+
+Reuse the existing Recovery Engine to reconstruct original documents following successful authentication and authorization.
+
+### Rationale
+
+- Avoid unnecessary duplication of sensitive document content.
+- Reuse existing document reconstruction capabilities.
+- Remove client responsibility for retaining redacted documents and encrypted recovery tokens.
+- Enable centralized access control and recovery auditing.
+- Support independent restrictions on document retrieval and recovery.
+
+### Consequences
+
+- Recovery requires access to both persisted document content and recovery metadata.
+- The system requires persistent storage and encryption key management.
+- Recovery availability depends on server-side infrastructure.
+- Compromise of both stored components and their decryption capabilities may expose the original document.
+- External consumers must authenticate and possess appropriate authorization.
+
+## ADR-022 — Independent Redaction Records
+
+Status: Accepted — Proposed System Architecture
+Date: 2026-12-17
+
+### Context
+
+The system must persist redaction operations and support document retrieval, recovery, and keyword-based search.
+
+Document versioning introduces additional requirements concerning identity, concurrency, historical search, recovery chains, and lifecycle management.
+
+These requirements are not established by the current assignment.
+
+### Alternatives
+
+- Independent immutable redaction records.
+- Explicit document versioning.
+- Automatic document correlation through content fingerprints.
+
+### Decision
+
+Persist each redaction operation as an independent immutable record.
+
+Do not implement document versioning or infer relationships between records.
+
+### Rationale
+
+- Preserve the existing independent operation semantics.
+- Avoid introducing unsupported functional requirements.
+- Maintain a straightforward persistence and search model.
+- Allow incremental architectural evolution.
+- Avoid confusing content equality with document identity.
+
+### Consequences
+
+- Sequential redactions produce separate records.
+- Search results are specific to individual redaction operations.
+- Recovery reconstructs the input of the corresponding operation.
+- Consumers remain responsible for tracking relationships between sequential operations.
+- Future versioning requires explicit document relationships and additional lifecycle rules.
+
+## ADR-023 — Criterion-Based Search with Incremental Optimization
+
+Status: Accepted — Proposed System Architecture
+Date: 2026-12-17
+
+### Context
+
+The redaction engine retains matching metadata containing the censorship criterion and its match classification.
+
+This information enables document discovery without reconstructing original document content.
+
+However, censorship criteria may themselves contain sensitive information.
+
+### Alternatives
+
+- Plaintext relational keyword indexing.
+- Encrypted criteria with application-level comparison.
+- Specialized searchable indexes.
+- Dedicated external search infrastructure.
+
+### Decision
+
+Search by censorship criteria that produced actual matches and preserve their EXACT and CONTAINS classifications.
+
+Use encrypted criteria for classified workloads.
+
+Accept application-level decryption and comparison costs until operational requirements justify further optimization.
+
+### Rationale
+
+- Reuse existing matching metadata.
+- Preserve established redaction semantics.
+- Avoid exposing original removed content.
+- Protect sensitive censorship criteria.
+- Avoid premature architectural complexity.
+
+### Consequences
+
+- Searching encrypted criteria introduces additional computational cost.
+- Search efficiency may decrease as the dataset grows.
+- Specialized indexing remains a potential future optimization.
+- Search authorization must be enforced independently from recovery authorization.
+
+## ADR-024 — Transactional Persistence and Modular Deployment
+
+Status: Accepted — Proposed System Architecture
+Date: 2026-12-17
+
+### Context
+
+Persistent redaction operations produce document content, recovery metadata, and searchable keyword associations.
+
+These elements must remain consistent to support reliable document retrieval, recovery, and search.
+
+The existing component architecture allows independent evolution without requiring distributed deployment.
+
+### Alternatives
+
+- Single relational database with ACID transactions.
+- Independent storage systems with eventual consistency.
+- Distributed services with coordinated persistence.
+
+### Decision
+
+Use a single relational database and persist all redaction-related information within one ACID transaction.
+
+Initially deploy the application as a modular monolith while preserving explicit component boundaries.
+
+### Rationale
+
+- Guarantee atomic persistence of redaction records.
+- Prevent incomplete recovery information and search associations.
+- Minimize operational complexity.
+- Reuse existing modular components.
+- Allow incremental architectural evolution.
+
+### Consequences
+
+- Initial persistence operations share a transactional boundary.
+- Components can evolve independently at the code level.
+- Independent deployment and storage scaling remain future options.
+- Distributed consistency mechanisms are not required initially.
+- Future infrastructure separation requires explicit consistency and synchronization decisions.
+
+## ADR-025 — Synchronous REST API Integration
+
+Status: Accepted — Proposed System Architecture
+Date: 2026-12-17
+
+### Context
+
+External consumers require access to document redaction, retrieval, recovery, and keyword search capabilities.
+
+The existing processing engines support synchronous in-memory execution.
+
+### Alternatives
+
+- Synchronous REST API.
+- Asynchronous job-based API.
+- Event-driven consumer integration.
+
+### Decision
+
+Expose application capabilities through a synchronous REST API over HTTPS.
+
+Enforce authentication, operation-level authorization, and document-level access restrictions.
+
+Introduce asynchronous processing and completion notifications only when operational requirements justify them.
+
+### Rationale
+
+- Provide a straightforward integration contract.
+- Reuse existing processing capabilities.
+- Minimize initial infrastructure requirements.
+- Preserve incremental architectural evolution.
+
+### Consequences
+
+- Initial request latency includes document processing and persistence.
+- Large documents may require future asynchronous processing.
+- Authentication, authorization, and auditing become application-level responsibilities.
+- Future asynchronous integration requires explicit job lifecycle and notification semantics.

@@ -754,26 +754,57 @@ terminate the process, or depend on CLI-specific logic.
 
 ### 8.1 Command-Line Interface
 
-Expose two independent commands:
+Expose two independent commands with human-readable output by default:
+
+    npm run --silent redact -- --text "I like beer and rootbeer." --keywords "beer"
+
+    npm run --silent unredact -- --text "I like XXXX and XXXX." --key "RECOVERY_KEY"
+
+A file roundtrip requires no JSON extraction or external scripts:
 
     npm run --silent redact -- \
-      --input document.txt \
-      --keywords "beer, 'Pepperoni Pizza'"
+      --input document.txt --keywords "beer, 'Pepperoni Pizza'" \
+      --output redacted.txt --key-output recovery-key.txt
 
     npm run --silent unredact -- \
-      --input redacted.txt \
-      --key-file recovery-key.txt
+      --input redacted.txt --key-file recovery-key.txt --output recovered.txt
 
-Read document content from UTF-8 encoded files.
+#### Argument Contract
 
-Do not trim or normalize document content.
+- Require exactly one of --text and --input on either command.
+- Permit empty --text and --keywords values as valid no-op inputs.
+- Require --keywords on redaction.
+- Require exactly one of --key and --key-file on recovery.
+- Allow either document source with either recovery-key source.
+- Support --output on both commands and --key-output on redaction.
+- Support --json on both commands, independently of file outputs.
+- Reject conflicting input sources, duplicate/unknown options,
+  options for the wrong command, missing values, empty paths or
+  inline keys, and identical resolved document/key output paths.
 
-Read recovery tokens from a separate file to avoid
-exposing them through command-line arguments.
+Read file documents as UTF-8 without trimming or normalization.
+Read --text exactly as received through argv. Only --key-file
+contents have surrounding whitespace trimmed; inline keys are literal.
 
-Return successful operation results as JSON.
+#### Human-Readable Results
 
-Redaction output:
+Redaction prints the actual document followed by its key and status:
+
+    Redacted document:
+    I like XXXX and XXXX.
+
+    Recovery key: <generated recovery key>
+    Status: REDACTED
+
+Recovery prints only the actual recovered document, without labels or
+an added newline. Redaction presentation separates the document from
+metadata with newlines; these presentation characters are not part of
+any document written through --output.
+
+#### JSON Compatibility
+
+With --json, preserve the previous stdout JSON contract exactly.
+Redaction returns:
 
     {
       "document": "...",
@@ -781,36 +812,61 @@ Redaction output:
       "status": "REDACTED"
     }
 
-Recovery output:
+Recovery returns:
 
     {
       "document": "..."
     }
 
+Serialize successful JSON results on one line followed by a newline.
+Do not include human-readable labels in JSON mode.
+
+#### Direct File Outputs
+
+After a successful service operation, write only the resulting document
+through --output, with no added newline, labels, or normalization.
+Write only the recovery token through --key-output. Both options are
+optional and do not suppress terminal output in either mode.
+
+Create parent directories as needed. Overwrite explicitly selected output
+files and create new files with mode 0600. Existing file permissions remain
+unchanged. When both outputs are requested, write the key first, then the
+document. The writes are sequential rather than transactional: a file I/O
+failure may leave an earlier output file in place.
+
+Perform argument validation and the full service operation before creating
+output files or directories. Failed keyword validation or recovery
+authentication must not modify either output. Emit successful stdout only
+after all requested file writes finish.
+
 #### Input and Security Limitations
 
-The CLI expects valid UTF-8 text files.
+File documents must be valid UTF-8. Exact byte recovery does not apply to
+arbitrary binary data or malformed UTF-8 sequences replaced during decoding.
 
-Exact recovery applies to decoded document content,
-not arbitrary binary data or malformed UTF-8 sequences.
+Inline --text, --key, and --keywords values may be exposed through process
+inspection and shell history. Recommend --input and --key-file for sensitive
+documents and recovery keys. Populating --keywords from a file still exposes
+its contents in argv. Private encryption secrets remain configured through
+REDACTION_SECRET; do not pass them as CLI arguments.
 
-Keyword arguments may be exposed through shell history
-or process inspection.
-
-Production consumers should submit sensitive criteria
-through an appropriately secured interface.
+All existing authenticated recovery, document-integrity validation, safe
+error messages, and processing semantics remain unchanged. The CLI adds
+only input, presentation, and output-file responsibilities.
 
 ### 8.2 Output and Exit Codes
 
-- Write successful JSON results exclusively to stdout.
-- Write warnings and diagnostic errors to stderr.
-- Never return partial results on failure.
+- Write human-readable successful results to stdout by default.
+- With --json, write only the compatible JSON result to stdout.
+- Write warnings and structured JSON diagnostic errors to stderr in both modes.
+- Never return partially recovered content on validation/authentication failure.
 - Never expose sensitive content in diagnostic messages.
+- Do not emit successful stdout if an operation or requested file write fails.
 
-Exit codes:
+Exit codes remain:
 
-- 0: Successful operation.
-- 1: Operation or configuration failure.
+- 0: Successful operation and requested file writes.
+- 1: Operation, configuration, or file I/O failure.
 - 2: Invalid command-line arguments.
 
 ### 8.3 Development Toolchain
@@ -937,8 +993,10 @@ Verify:
 Execute the CLI in independent processes using
 temporary input files.
 
-Verify JSON output, exit codes, diagnostic output,
-and recovery across process executions.
+Verify default human-readable and explicit JSON output,
+inline/file input combinations, conflicting options, exact
+document/key file outputs, failure behavior, exit codes,
+diagnostic output, and recovery across process executions.
 
 ### Testing Principles
 

@@ -1,0 +1,6 @@
+Synthetic observatory log
+Existing XXXX stays unchanged.
+Alpha BETA gamma delta!
+BEER and rootbeer; Pepperoni	Pizza.
+Unicode: CAFÉ, caféine, 東京 🙂.
+End of log.

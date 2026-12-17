@@ -1,0 +1,1 @@
+rose, "Blue Moon", ‘north star’, "star chart", naïve
